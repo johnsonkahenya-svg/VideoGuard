@@ -21,7 +21,7 @@ async function startBot() {
 
   let pairingRequested = false;
 
-  // 🔥 CACHE YA GROUP METADATA (IMPORTANT FOR BIG GROUPS)
+  // 🔥 GROUP CACHE
   const groupCache = new Map();
 
   async function getGroupMetadata(jid) {
@@ -30,7 +30,6 @@ async function startBot() {
     const metadata = await sock.groupMetadata(jid);
     groupCache.set(jid, metadata);
 
-    // auto refresh baada ya muda (5 min)
     setTimeout(() => groupCache.delete(jid), 5 * 60 * 1000);
 
     return metadata;
@@ -41,7 +40,7 @@ async function startBot() {
     const { connection, lastDisconnect } = update;
 
     if (connection === "connecting") {
-      console.log("⏳ VideoGuard Bot inaunganisha...");
+      console.log("⏳ Bot inaunganisha...");
     }
 
     if (connection === "open") {
@@ -58,7 +57,7 @@ async function startBot() {
 
           console.log("\n🔑 PAIRING CODE:");
           console.log(code.match(/.{1,4}/g).join("-"));
-          console.log("👉 WhatsApp > Linked Devices > Link with phone number\n");
+          console.log("👉 WhatsApp > Linked Devices\n");
         } catch (err) {
           console.log("❌ Pairing error:", err.message);
         }
@@ -77,7 +76,7 @@ async function startBot() {
     }
   });
 
-  // 📩 DELETE VIDEO (FAST + ADMIN SAFE + BIG GROUP READY)
+  // 📩 DELETE VIDEO (NON ADMINS ONLY)
   sock.ev.on("messages.upsert", async ({ messages }) => {
     const m = messages[0];
     if (!m.message) return;
@@ -98,10 +97,9 @@ async function startBot() {
         participant?.admin === "admin" ||
         participant?.admin === "superadmin";
 
-      // 🚫 HESHIU ADMINS
       if (isAdmin) return;
 
-      // 🎥 DELETE VIDEO ONLY NON-ADMINS
+      // 🎥 DELETE VIDEO
       if (m.message.videoMessage) {
         await sock.sendMessage(jid, {
           delete: m.key
@@ -109,11 +107,11 @@ async function startBot() {
       }
 
     } catch (err) {
-      console.log("Group check error:", err.message);
+      console.log("Error:", err.message);
     }
   });
 
-  // 👋 WELCOME + GOODBYE (TAG SAFE)
+  // 👋 WELCOME + GOODBYE
   sock.ev.on("group-participants.update", async (update) => {
     const { id, participants, action } = update;
 
@@ -137,27 +135,25 @@ async function startBot() {
           participant?.admin === "admin" ||
           participant?.admin === "superadmin";
 
-        // 👋 JOIN MESSAGE
+        // 👋 JOIN
         if (action === "add") {
           await sock.sendMessage(id, {
-            text: isAdmin
-              ? `👑Hi👋 Karibu Admin ${tag}, group imepata kiongozi mpya 💪`
-              : `Hi👋 Karibu ${tag}, kwenye group Family Vibes & Love 18+ 💕!`,
+            text: `${tag}\n\nWelcome to the group.`,
             mentions: [userId]
           });
         }
 
-        // 👋 LEAVE MESSAGE
+        // 👋 LEAVE
         if (action === "remove") {
           await sock.sendMessage(id, {
-            text: `oooh dah!👋 Bye ${tag}, umeondoka group. Kila la heri ❤️`,
+            text: `${tag}\n\nMember left the group!`,
             mentions: [userId]
           });
         }
       }
 
-    } catch (e) {
-      console.log("Participant update error:", e.message);
+    } catch (err) {
+      console.log("Group event error:", err.message);
     }
   });
 }
